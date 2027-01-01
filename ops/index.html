@@ -87,9 +87,14 @@ function login(msg) {
     <div class="fg">Password<input id="pw" type="password" autocomplete="current-password"></div>
     <div class="err" id="err">${E(msg || '')}</div><button class="btn gold" id="go" style="width:100%;padding:11px;">Sign in</button></div>`;
   document.getElementById('go').onclick = async () => {
-    let email = document.getElementById('em').value.trim();
-    if (!email.includes('@')) { const { data } = await sb.rpc('resolve_login_email', { p_login: email }); email = data || ''; }
-    const { error } = email ? await sb.auth.signInWithPassword({ email, password: document.getElementById('pw').value }) : { error: true };
+    let email = document.getElementById('em').value.trim(); const pw = document.getElementById('pw').value;
+    // login_check gives the email back only with the right password, and limits wrong tries (1 Jan 2027: the old lookup revealed emails)
+    if (!email.includes('@')) {
+      const { data, error: le } = await sb.rpc('login_check', { p_login: email, p_password: pw });
+      if (le && /Too many|busy/.test(le.message || '')) return document.getElementById('err').textContent = le.message;
+      email = data || '';
+    } else email = email.toLowerCase();
+    const { error } = email ? await sb.auth.signInWithPassword({ email, password: pw }) : { error: true };
     if (error) return document.getElementById('err').textContent = 'Email / business name or password is wrong.';
     start();
   };
